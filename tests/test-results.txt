@@ -1,0 +1,14 @@
+PASS original seed + audit
+PASS reschedule preserves reference and frees old slot
+PASS book creates audit
+PASS duplicate booking rejected
+PASS cancel releases slot
+PASS elapsed assigned attendance
+PASS future attendance rejected
+PASS batch adds 2 slots
+PASS duplicate batch atomic reject
+PASS specialty duplicate and rename propagation
+PASS admin metrics and history render
+PASS patient restricted to own records
+12 logic checks passed; simulated DOM, not full browser.
+JS syntax check passed. Full browser smoke script supplied, but Chromium executable unavailable in execution environment; not run successfully. SQL Server not available; schema reviewed statically, not executed.

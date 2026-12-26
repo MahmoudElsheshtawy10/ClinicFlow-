@@ -1,0 +1,27 @@
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
+const elements={},storage={},el=s=>elements[s]??={value:'',innerHTML:'',textContent:'',style:{}};
+const c=vm.createContext({console,document:{querySelector:el},localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]},location:{hash:'#home'},window:{addEventListener(){},scrollTo(){}},setTimeout(){},clearTimeout(){},prompt:()=> 'Family Medicine'});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist/assets/app.js'),'utf8'),c);
+const run=s=>vm.runInContext(s,c);let count=0;function test(name,code){assert.ok(run(code),name);console.log('PASS',name);count++}
+test('original seed + audit', 'db.doctors.length===6&&db.history.length===3');
+run("login('u1');let a=db.appointments.find(a=>a.id==='CF-1001');let old=a.slotId;startReschedule(a.id);selectedSlot=db.slots.find(s=>s.doctorId===selectedDoctor&&upcoming(s)&&!booked(s.id)).id;confirmBooking()");
+test('reschedule preserves reference and frees old slot','a.id==="CF-1001"&&a.slotId!==old&&!booked(old)&&db.history.at(-1).type==="Rescheduled"&&slotReferenced(old)');
+run("startBooking('d1');selectedSlot=db.slots.find(s=>s.doctorId==='d1'&&upcoming(s)&&!booked(s.id)).id;confirmBooking();let b=db.appointments.at(-1)");
+test('book creates audit','b.status==="Confirmed"&&db.history.at(-1).type==="Booked"');
+run("selectedDoctor='d1';selectedSlot=b.slotId;let n=db.appointments.length;confirmBooking()");
+test('duplicate booking rejected','db.appointments.length===n');
+run("changeStatus(b.id,'Cancelled')");
+test('cancel releases slot','b.status==="Cancelled"&&!booked(b.slotId)');
+run("login('u2');changeStatus('CF-1000','Completed','Attended')");
+test('elapsed assigned attendance','db.appointments.find(x=>x.id==="CF-1000").attendance==="Attended"');
+run("changeStatus('CF-1002','Completed','No-show')");
+test('future attendance rejected','db.appointments.find(x=>x.id==="CF-1002").status==="Confirmed"');
+run("$('#slot-date').value=dateISO(20);$('#slot-time').value='08:00, 08:30';let total=db.slots.length;addSlot({preventDefault(){}})");
+test('batch adds 2 slots','db.slots.length===total+2');
+run("$('#slot-time').value='08:00, 09:00';addSlot({preventDefault(){}})");
+test('duplicate batch atomic reject','db.slots.length===total+2');
+run("login('u8');$('#spec-name').value='Neurology';saveSpecialty({preventDefault(){}});$('#spec-name').value='neurology';saveSpecialty({preventDefault(){}});renameSpecialty(0)");
+test('specialty duplicate and rename propagation','specs.filter(s=>s.toLowerCase()==="neurology").length===1&&db.doctors.some(d=>d.specialty==="Family Medicine")');
+test('admin metrics and history render','dashboard().includes("Reschedules")&&historyView("Admin").includes("Rescheduled")');
+test('patient restricted to own records','appointmentsFor("Patient").length===0');
+console.log(count+' logic checks passed; simulated DOM, not full browser.');
